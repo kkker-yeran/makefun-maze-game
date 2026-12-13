@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Labyrinth of Lanterns — Maze Game</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 700px at 20% 0%,#2b1b4d,transparent),radial-gradient(900px 600px at 90% 100%,#073b3a,transparent),linear-gradient(160deg,#0b1026,#111a33 55%,#0a1420);color:#eef2ff;min-height:100vh}
+header{max-width:1180px;margin:auto;padding:22px 20px 8px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:end}
+h1{margin:0;font-size:clamp(28px,4vw,46px);letter-spacing:.02em;background:linear-gradient(90deg,#ffe29a,#ffb86b,#7ef0c9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#b9c4e6;margin-top:6px;max-width:640px;line-height:1.45}
+main{max-width:1180px;margin:auto;padding:14px 20px 30px;display:grid;grid-template-columns:minmax(320px,1fr) 300px;gap:18px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);padding:16px;backdrop-filter:blur(8px)}
+.hud{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pill{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:8px 13px;font-weight:700;font-size:14px}
+.pill span{color:#ffe29a}.pill.teal span{color:#7ef0c9}.pill.pink span{color:#ffb3d1}
+#wrap{position:relative;border-radius:16px;overflow:hidden;background:#0d1530;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 16px 40px rgba(0,0,0,.4)}
+canvas#game{display:block;width:100%;height:auto;cursor:pointer}
+#overlay{position:absolute;inset:0;display:none;place-items:center;background:rgba(5,8,20,.68);text-align:center;padding:24px}
+#overlay.show{display:grid}#overlay .box{background:rgba(20,28,58,.92);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:26px 30px;max-width:460px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+#overlay h2{margin:0 0 8px;font-size:30px}#overlay p{color:#c7d2f2;line-height:1.55}
+button{background:linear-gradient(180deg,#ffd97a,#ffab4a);color:#2a1800;border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(255,171,74,.3);transition:transform .12s,filter .12s}
+button:hover{transform:translateY(-1px);filter:brightness(1.06)}button:active{transform:translateY(1px)}
+button.ghost{background:rgba(255,255,255,.09);color:#eef2ff;border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+h3{margin:4px 0 10px;font-size:17px}.muted{color:#aebadd;line-height:1.55;font-size:14px}
+canvas#mini{display:block;width:100%;height:auto;border-radius:14px;background:#08101f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.legend{display:grid;gap:7px;font-size:14px;color:#c7d2f2;margin-top:12px}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:8px;vertical-align:-2px;box-shadow:0 0 10px currentColor}
+kbd{background:#1d294d;border:1px solid #3a4a7d;border-bottom-width:3px;border-radius:6px;padding:1px 7px;font-family:inherit;font-size:13px}
+#msg{min-height:22px;color:#ffe29a;font-weight:700;margin-top:10px}
+.progress{height:10px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;margin-top:8px}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7ef0c9,#ffd97a);transition:width .3s}
+footer{max-width:1180px;margin:auto;padding:0 20px 26px;color:#8fa0c8;font-size:13px}
+</style></head><body>
+<header><div><h1>🏮 Labyrinth of Lanterns</h1>
+<div class="sub">Find the golden key, light the dark corridors, gather gems — then escape through the glowing exit gate. Every level is a fresh procedurally-generated maze, bigger and trickier than the last.</div></div>
+<div class="pill">Level <span id="hLevel">1</span> · Score <span id="hScore">0</span></div></header>
+<main>
+<section class="card">
+ <div class="hud">
+  <div class="pill">⏱ Time <span id="hTime">0:00</span></div>
+  <div class="pill teal">👣 Steps <span id="hSteps">0</span></div>
+  <div class="pill pink">💎 Gems <span id="hGems">0/0</span></div>
+  <div class="pill">🗝 Key <span id="hKey">not yet</span></div>
+  <div class="pill teal">🗺 Explored <span id="hExp">0%</span></div>
+ </div>
+ <div id="wrap"><canvas id="game" width="760" height="760" aria-label="Maze game board"></canvas>
+  <div id="overlay"><div class="box"><h2 id="ovTitle">Paused</h2><p id="ovText"></p>
+  <div class="row" style="justify-content:center"><button id="ovBtn">Continue</button></div></div></div>
+ </div>
+ <div id="msg">Reach the key 🗝, then the exit gate 🚪.</div>
+ <div class="progress"><i id="bar"></i></div>
+ <div class="row">
+  <button id="btnRestart">↻ Restart level</button>
+  <button class="ghost" id="btnPause">⏸ Pause (P)</button>
+  <button class="ghost" id="btnNew">✦ New maze</button>
+  <button class="ghost" id="btnHelp">? How to play</button>
+  <button class="ghost" id="btnSound">🔊 Sound on</button>
+ </div>
+</section>
+<aside>
+ <div class="card"><h3>🗺 Explorer's map</h3>
+  <canvas id="mini" width="264" height="264" aria-label="Minimap that fills in as you explore"></canvas>
+  <p class="muted">The map starts blank and fills in around you as you explore. The exit only appears on it once you have seen it — or once you hold the key.</p>
+  <div class="legend">
+   <div><span class="dot" style="background:#ffd97a;color:#ffd97a"></span>You, the lantern-bearer</div>
+   <div><span class="dot" style="background:#7ef0c9;color:#7ef0c9"></span>Exit gate (needs the key)</div>
+   <div><span class="dot" style="background:#ffb86b;color:#ffb86b"></span>Golden key</div>
+   <div><span class="dot" style="background:#ff7eb6;color:#ff7eb6"></span>Gems · +50 each</div>
+   <div><span class="dot" style="background:#5b6fae;color:#5b6fae"></span>Explored corridor</div>
+  </div></div>
+ <div class="card" style="margin-top:18px"><h3>⌨ Controls</h3>
+  <p class="muted"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move.<br>
+  <b>Mouse:</b> click a neighbouring cell to step there, or click any explored cell and your lantern-bearer will pathfind to it step by step.<br>
+  <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>N</kbd> new maze.</p>
+  <h3 style="margin-top:16px">🏆 Scoring</h3>
+  <p class="muted">Escape: 500 pts, plus a speed bonus and a bonus for few steps. Gems +50, key +100. Levels grow from 11×11 up to 31×31.</p></div>
+</aside></main>
+<footer>Single-file, fully offline — no network requests, no external assets. Just open this file in a desktop browser.</footer>
+<script>
+"use strict";
+/* Labyrinth of Lanterns — original single-file maze game.
+   Maze: recursive-backtracker. Pathfinding: BFS. Rendering: Canvas 2D. */
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const mini=document.getElementById('mini'),mctx=mini.getContext('2d');
+const $=id=>document.getElementById(id);
+let level=1,score=0,steps=0,seconds=0,paused=false,over=false,sound=true,timer=null;
+let W,H,cells,player,exit,keyPos,gems,explored,hasKey,anim=null,pathQueue=[],trail=[];
+const DIRS=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]; // N E S W
+function rnd(n){return Math.floor(Math.random()*n)}
+function key(x,y){return x+','+y}
+/* --- maze generation: iterative recursive backtracker --- */
+function genMaze(w,h){
+  const c=[];for(let y=0;y<h;y++){c.push([]);for(let x=0;x<w;x++)
+    c[y].push({x,y,walls:[true,true,true,true],seen:false});}
+  const stack=[c[0][0]];c[0][0].seen=true;
+  while(stack.length){const cur=stack[stack.length-1];
+    const opts=DIRS.map((d,i)=>({d,i,nx:cur.x+d.x,ny:cur.y+d.y}))
+      .filter(o=>o.nx>=0&&o.ny>=0&&o.nx<w&&o.ny<h&&!c[o.ny][o.nx].seen);
+    if(!opts.length){stack.pop();continue;}
+    const o=opts[rnd(opts.length)];
+    cur.walls[o.i]=false;c[o.ny][o.nx].walls[(o.i+2)%4]=false;
+    c[o.ny][o.nx].seen=true;stack.push(c[o.ny][o.nx]);}
+  // knock down a few extra walls so there are loops / shortcuts
+  const extra=Math.floor(w*h/14);
+  for(let k=0;k<extra;k++){const x=rnd(w),y=rnd(h),i=rnd(4),d=DIRS[i];
+    const nx=x+d.x,ny=y+d.y;if(nx>=0&&ny>=0&&nx<w&&ny<h){
+      c[y][x].walls[i]=false;c[ny][nx].walls[(i+2)%4]=false;}}
+  return c;
+}
+/* BFS distances / path through open walls */
+function bfs(sx,sy){
+  const dist={},prev={};const q=[{x:sx,y:sy}];dist[key(sx,sy)]=0;
+  while(q.length){const cur=q.shift();
+    DIRS.forEach((d,i)=>{if(cells[cur.y][cur.x].walls[i])return;
+      const nx=cur.x+d.x,ny=cur.y+d.y;
+      if(dist[key(nx,ny)]===undefined){dist[key(nx,ny)]=dist[key(cur.x,cur.y)]+1;
+        prev[key(nx,ny)]=cur;q.push({x:nx,y:ny});}});}
+  return{dist,prev};
+}
+function pathTo(tx,ty){
+  const{dist,prev}=bfs(player.x,player.y);
+  if(dist[key(tx,ty)]===undefined)return[];
+  const path=[];let cur={x:tx,y:ty};
+  while(!(cur.x===player.x&&cur.y===player.y)){path.unshift(cur);cur=prev[key(cur.x,cur.y)];}
+  return path;
+}
+function farCell(dist,minD){ // a cell at least minD steps away, far-ish
+  let best=null,bd=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=dist[key(x,y)]||0;
+    if(d>=minD&&d+Math.random()*6>bd){bd=d+Math.random()*6;best={x,y};}}
+  return best||{x:W-1,y:H-1};
+}
+function newLevel(keepScore){
+  const size=Math.min(11+(level-1)*2,31);W=size;H=size;
+  cells=genMaze(W,H);player={x:0,y:H-1};steps=0;seconds=0;hasKey=false;
+  over=false;paused=false;pathQueue=[];trail=[{...player}];
+  const{dist}=bfs(player.x,player.y);
+  exit=farCell(dist,Math.floor(size*1.4));
+  const dk=bfs(exit.x,exit.y).dist;         // key: far from both start & exit
+  let kb=null,bs=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const s=Math.min(dist[key(x,y)]||0,dk[key(x,y)]||0)+Math.random()*4;
+    if(s>bs&&!(x===exit.x&&y===exit.y)){bs=s;kb={x,y};}}
+  keyPos=kb;
+  gems=new Set();const want=Math.min(4+level,12);let guard=0;
+  while(gems.size<want&&guard++<500){const x=rnd(W),y=rnd(H);
+    if((x===player.x&&y===player.y)||(x===exit.x&&y===exit.y)||(x===keyPos.x&&y===keyPos.y))continue;
+    gems.add(key(x,y));}
+  explored=new Set();reveal();
+  if(!keepScore)score=0;
+  $('msg').textContent='Level '+level+': find the golden key 🗝, then escape through the gate 🚪.';
+  hideOverlay();startTimer();syncHud();draw();
+}
+function reveal(){ // fog of war: radius-2 diamond around the player
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    if(Math.abs(dx)+Math.abs(dy)>3)continue;
+    const x=player.x+dx,y=player.y+dy;
+    if(x>=0&&y>=0&&x<W&&y<H)explored.add(key(x,y));}
+}
+function startTimer(){clearInterval(timer);
+  timer=setInterval(()=>{if(!paused&&!over){seconds++;$('hTime').textContent=fmt(seconds);}},1000);}
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function syncHud(){
+  $('hLevel').textContent=level;$('hScore').textContent=score;
+  $('hTime').textContent=fmt(seconds);$('hSteps').textContent=steps;
+  const total=Math.min(4+level,12);
+  $('hGems').textContent=(total-gems.size)+'/'+total;
+  $('hKey').textContent=hasKey?'in hand ✓':'not yet';
+  const pct=Math.round(explored.size/(W*H)*100);
+  $('hExp').textContent=pct+'%';$('bar').style.width=pct+'%';
+}
+/* tiny WebAudio blips, created on first user gesture */
+let AC=null;
+function beep(f,d){if(!sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='sine';
+  g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
+  o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+/* --- movement --- */
+function tryStep(dx,dy){
+  if(paused||over)return false;
+  const i=DIRS.findIndex(d=>d.x===dx&&d.y===dy);
+  if(cells[player.y][player.x].walls[i]){beep(140,.08);return false;}
+  const from={...player};player={x:player.x+dx,y:player.y+dy};
+  steps++;trail.push({...player});if(trail.length>400)trail.shift();
+  reveal();animateStep(from,player);onArrive();syncHud();return true;
+}
+function onArrive(){
+  const k=key(player.x,player.y);
+  if(gems.has(k)){gems.delete(k);score+=50;beep(880,.15);
+    $('msg').textContent='💎 Gem collected! +50';}
+  if(!hasKey&&player.x===keyPos.x&&player.y===keyPos.y){
+    hasKey=true;score+=100;beep(660,.2);setTimeout(()=>beep(990,.25),120);
+    $('msg').textContent='🗝 You have the golden key — the exit gate is marked on your map!';}
+  if(player.x===exit.x&&player.y===exit.y){
+    if(hasKey)win();else{$('msg').textContent='🔒 The gate is locked. Find the golden key first!';beep(180,.2);}}
+}
+function win(){
+  over=true;pathQueue=[];
+  const speedBonus=Math.max(0,600-seconds*3);
+  const stepBonus=Math.max(0,400-steps*2);
+  const gained=500+speedBonus+stepBonus;score+=gained;
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.3),i*140));
+  syncHud();draw();
+  showOverlay('🎉 Level '+level+' escaped!',
+    'Time '+fmt(seconds)+' · '+steps+' steps · explored '+
+    Math.round(explored.size/(W*H)*100)+'% of the maze.<br>'+
+    'Escape 500 + speed bonus '+speedBonus+' + step bonus '+stepBonus+
+    ' = <b>+'+gained+'</b>. Total score: <b>'+score+'</b>.',
+    'Next level →',()=>{level++;newLevel(true);});
+}
+function animateStep(from,to){
+  const t0=performance.now();
+  cancelAnimationFrame(anim);
+  const tick=t=>{const p=Math.min(1,(t-t0)/130);
+    draw({x:from.x+(to.x-from.x)*p,y:from.y+(to.y-from.y)*p});
+    if(p<1)anim=requestAnimationFrame(tick);
+    else if(pathQueue.length){const n=pathQueue.shift();
+      if(!tryStep(n.x-player.x,n.y-player.y))pathQueue=[];}};
+  anim=requestAnimationFrame(tick);
+}
+/* --- drawing --- */
+function draw(pos){
+  pos=pos||player;
+  const S=cv.width,cs=S/W;
+  const bg=ctx.createLinearGradient(0,0,S,S);
+  bg.addColorStop(0,'#141d42');bg.addColorStop(.55,'#101736');bg.addColorStop(1,'#0a2a2e');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,S,S);
+  // floor tiles: explored ones lit, fogged ones dim
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const seen=explored.has(key(x,y));
+    ctx.fillStyle=seen?((x+y)%2?'#232f5c':'#1e2952'):'#111834';
+    ctx.fillRect(x*cs+1,y*cs+1,cs-2,cs-2);
+    if(!seen){ctx.fillStyle='rgba(6,9,22,.55)';ctx.fillRect(x*cs,y*cs,cs,cs);}
+  }
+  // breadcrumb trail
+  ctx.fillStyle='rgba(126,240,201,.35)';
+  trail.forEach(t=>{ctx.beginPath();
+    ctx.arc((t.x+.5)*cs,(t.y+.5)*cs,Math.max(2,cs*.07),0,7);ctx.fill();});
+  // gems
+  gems.forEach(g=>{const[x,y]=g.split(',').map(Number);
+    if(!explored.has(g))return;
+    const cx=(x+.5)*cs,cy=(y+.5)*cs,r=cs*.2;
+    ctx.save();ctx.shadowColor='#ff7eb6';ctx.shadowBlur=14;
+    ctx.fillStyle='#ff7eb6';ctx.beginPath();
+    ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r*.8,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r*.8,cy);
+    ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();
+    ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r*.8,cy);ctx.lineTo(cx,cy);ctx.closePath();ctx.fill();
+    ctx.restore();});
+  // key
+  if(!hasKey&&explored.has(key(keyPos.x,keyPos.y))){
+    const cx=(keyPos.x+.5)*cs,cy=(keyPos.y+.5)*cs;
+    ctx.save();ctx.shadowColor='#ffb86b';ctx.shadowBlur=18;
+    ctx.strokeStyle='#ffd97a';ctx.lineWidth=Math.max(3,cs*.11);ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(cx-cs*.13,cy-cs*.1,cs*.17,0,7);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+cs*.3,cy+cs*.3);
+    ctx.moveTo(cx+cs*.18,cy+cs*.18);ctx.lineTo(cx+cs*.3,cy+cs*.1);
+    ctx.moveTo(cx+cs*.27,cy+cs*.27);ctx.lineTo(cx+cs*.38,cy+cs*.18);ctx.stroke();
+    ctx.restore();}
+  // exit gate
+  if(explored.has(key(exit.x,exit.y))||hasKey){
+    const x=exit.x*cs,y=exit.y*cs;
+    ctx.save();ctx.shadowColor='#7ef0c9';ctx.shadowBlur=22;
+    const gg=ctx.createLinearGradient(x,y,x,y+cs);
+    gg.addColorStop(0,'#a7f7dc');gg.addColorStop(1,'#1fae86');
+    ctx.fillStyle=gg;
+    ctx.beginPath();ctx.roundRect(x+cs*.14,y+cs*.08,cs*.72,cs*.84,cs*.3);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#07332a';
+    ctx.beginPath();ctx.roundRect(x+cs*.26,y+cs*.22,cs*.48,cs*.7,cs*.22);ctx.fill();
+    ctx.fillStyle=hasKey?'#ffd97a':'#ff9d9d';
+    ctx.font='bold '+Math.max(11,cs*.42)+'px system-ui';ctx.textAlign='center';
+    ctx.fillText(hasKey?'EXIT':'🔒',x+cs/2,y+cs*.62);
+    ctx.restore();}
+  // walls with a soft glow edge
+  ctx.strokeStyle='#8fa7ff';ctx.lineWidth=Math.max(2.5,cs*.1);ctx.lineCap='round';
+  ctx.shadowColor='rgba(110,140,255,.8)';ctx.shadowBlur=6;
+  ctx.beginPath();
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=cells[y][x];
+    if(c.walls[0]){ctx.moveTo(x*cs,y*cs);ctx.lineTo((x+1)*cs,y*cs);}
+    if(c.walls[3]){ctx.moveTo(x*cs,y*cs);ctx.lineTo(x*cs,(y+1)*cs);}
+    if(y===H-1&&c.walls[2]){ctx.moveTo(x*cs,(y+1)*cs);ctx.lineTo((x+1)*cs,(y+1)*cs);}
+    if(x===W-1&&c.walls[1]){ctx.moveTo((x+1)*cs,y*cs);ctx.lineTo((x+1)*cs,(y+1)*cs);}}
+  ctx.stroke();ctx.shadowBlur=0;
+  // lantern glow + player
+  const px=(pos.x+.5)*cs,py=(pos.y+.5)*cs;
+  const glow=ctx.createRadialGradient(px,py,0,px,py,cs*2.6);
+  glow.addColorStop(0,'rgba(255,214,120,.5)');glow.addColorStop(1,'rgba(255,214,120,0)');
+  ctx.fillStyle=glow;ctx.fillRect(px-cs*2.6,py-cs*2.6,cs*5.2,cs*5.2);
+  ctx.save();ctx.shadowColor='#ffd97a';ctx.shadowBlur=20;
+  const pg=ctx.createRadialGradient(px-cs*.1,py-cs*.12,1,px,py,cs*.34);
+  pg.addColorStop(0,'#fff3cf');pg.addColorStop(.6,'#ffd97a');pg.addColorStop(1,'#ff9d4a');
+  ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,cs*.3,0,7);ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle='#5b3400';
+  ctx.beginPath();ctx.arc(px-cs*.1,py-cs*.05,cs*.045,0,7);ctx.arc(px+cs*.1,py-cs*.05,cs*.045,0,7);ctx.fill();
+  ctx.strokeStyle='#5b3400';ctx.lineWidth=Math.max(2,cs*.05);
+  ctx.beginPath();ctx.arc(px,py+cs*.05,cs*.13,.25,Math.PI-.25);ctx.stroke();
+  ctx.restore();
+  drawMini();
+}
+function drawMini(){ // minimap: only explored cells, fills in as you roam
+  const S=mini.width,cs=S/W;
+  mctx.fillStyle='#08101f';mctx.fillRect(0,0,S,S);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(!explored.has(key(x,y)))continue;
+    mctx.fillStyle=(x+y)%2?'#33477f':'#2b3c6e';
+    mctx.fillRect(x*cs+.5,y*cs+.5,cs-1,cs-1);}
+  mctx.strokeStyle='rgba(160,180,255,.55)';mctx.lineWidth=1;mctx.beginPath();
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(!explored.has(key(x,y)))continue;const c=cells[y][x];
+    if(c.walls[0]){mctx.moveTo(x*cs,y*cs);mctx.lineTo((x+1)*cs,y*cs);}
+    if(c.walls[3]){mctx.moveTo(x*cs,y*cs);mctx.lineTo(x*cs,(y+1)*cs);}}
+  mctx.stroke();
+  const dot=(p,col,r)=>{mctx.save();mctx.shadowColor=col;mctx.shadowBlur=8;
+    mctx.fillStyle=col;mctx.beginPath();
+    mctx.arc((p.x+.5)*cs,(p.y+.5)*cs,Math.max(2.5,cs*r),0,7);mctx.fill();mctx.restore();};
+  gems.forEach(g=>{const[x,y]=g.split(',').map(Number);
+    if(explored.has(g))dot({x,y},'#ff7eb6',.22);});
+  if(!hasKey&&explored.has(key(keyPos.x,keyPos.y)))dot(keyPos,'#ffb86b',.3);
+  if(explored.has(key(exit.x,exit.y))||hasKey)dot(exit,'#7ef0c9',.36);
+  dot(player,'#ffd97a',.34);
+}
+/* --- overlay / controls --- */
+let ovAction=null;
+function showOverlay(title,html,btn,fn){
+  $('ovTitle').innerHTML=title;$('ovText').innerHTML=html;
+  $('ovBtn').textContent=btn;ovAction=fn;$('overlay').classList.add('show');}
+function hideOverlay(){$('overlay').classList.remove('show');}
+$('ovBtn').onclick=()=>{hideOverlay();if(ovAction)ovAction();};
+function togglePause(){
+  if(over)return;paused=!paused;
+  if(paused)showOverlay('⏸ Paused','The lantern waits. Time so far '+fmt(seconds)+
+    ', '+steps+' steps.','Resume',()=>{paused=false;});
+  else hideOverlay();}
+function help(){const was=paused;paused=true;
+  showOverlay('🏮 How to play',
+   'Explore the maze and light up the map. Pick up the <b>golden key 🗝</b> '+
+   '(+100), grab <b>gems 💎</b> (+50 each), then reach the glowing '+
+   '<b>exit gate</b> — it stays locked until you hold the key.<br><br>'+
+   'Move with <kbd>WASD</kbd> / arrow keys, click a neighbouring cell, or '+
+   'click any explored cell to auto-walk there. Faster escapes with fewer '+
+   'steps earn bigger bonuses. Each level the maze grows.',
+   'Got it!',()=>{paused=was;});}
+$('btnRestart').onclick=()=>newLevel(true);
+$('btnNew').onclick=()=>newLevel(true);
+$('btnPause').onclick=togglePause;
+$('btnHelp').onclick=help;
+$('btnSound').onclick=e=>{sound=!sound;
+  e.target.textContent=sound?'🔊 Sound on':'🔇 Sound off';if(sound)beep(660,.12);};
+const KEYMAP={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],
+  arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
+document.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(KEYMAP[k]){e.preventDefault();pathQueue=[];
+    tryStep(KEYMAP[k][0],KEYMAP[k][1]);}
+  else if(k==='p'||k==='escape')togglePause();
+  else if(k==='r')newLevel(true);
+  else if(k==='n')newLevel(true);
+});
+cv.addEventListener('click',e=>{
+  if(paused||over)return;
+  const r=cv.getBoundingClientRect();
+  const x=Math.floor((e.clientX-r.left)/r.width*W);
+  const y=Math.floor((e.clientY-r.top)/r.height*H);
+  if(x<0||y<0||x>=W||y>=H||(x===player.x&&y===player.y))return;
+  if(!explored.has(key(x,y))){$('msg').textContent='🌫 That part of the maze is still unexplored — walk closer first.';return;}
+  const path=pathTo(x,y);
+  if(!path.length){$('msg').textContent='No open route there.';return;}
+  pathQueue=path.slice(1);
+  tryStep(path[0].x-player.x,path[0].y-player.y);
+});
+newLevel(false);
+</script>
+</body></html>
