@@ -254,9 +254,13 @@ def render(variant=0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--output', default='/output/entry.png')
-    ap.add_argument('--variant', type=int, default=0)
+    ap.add_argument('--variant', type=int, default=0, choices=(0, 1, 2),
+                    help='preview level/HUD state (0, 1 or 2)')
     args = ap.parse_args()
     data = render(args.variant)
+    # Self-check the preview before writing: valid PNG, exactly 1024x1024.
+    if data[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>II', data[16:24]) != (W, H):
+        raise SystemExit('preview validation failed: not a 1024x1024 PNG')
     parent = os.path.dirname(os.path.abspath(args.output))
     os.makedirs(parent, exist_ok=True)
     with open(args.output, 'wb') as f:

@@ -72,7 +72,7 @@ footer{max-width:1180px;margin:auto;padding:0 20px 26px;color:#8fa0c8;font-size:
  <div class="card" style="margin-top:18px"><h3>⌨ Controls</h3>
   <p class="muted"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move.<br>
   <b>Mouse:</b> click a neighbouring cell to step there, or click any explored cell and your lantern-bearer will pathfind to it step by step.<br>
-  <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>N</kbd> new maze.</p>
+  <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>N</kbd> new maze · <kbd>H</kbd> hint: the lantern whispers which way the key (or, once you hold it, the gate) lies.</p>
   <h3 style="margin-top:16px">🏆 Scoring</h3>
   <p class="muted">Escape: 500 pts, plus a speed bonus and a bonus for few steps. Gems +50, key +100. Levels grow from 11×11 up to 31×31.</p></div>
 </aside></main>
@@ -353,6 +353,14 @@ document.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(KEYMAP[k]){e.preventDefault();pathQueue=[];
     tryStep(KEYMAP[k][0],KEYMAP[k][1]);}
+  else if(k==='h'&&!paused&&!over){ // lantern hint: best open step toward key/gate
+    const target=hasKey?exit:keyPos,dist=bfs(target.x,target.y).dist;
+    const names=['north ⬆','east ➡','south ⬇','west ⬅'];let best=null,bd=1e9;
+    DIRS.forEach((d,i)=>{if(cells[player.y][player.x].walls[i])return;
+      const dd=dist[key(player.x+d.x,player.y+d.y)];
+      if(dd!==undefined&&dd<bd){bd=dd;best=names[i];}});
+    $('msg').textContent=best?('🏮 The lantern flickers '+best+' — '+(bd+1)+
+      ' steps from the '+(hasKey?'exit gate 🚪':'golden key 🗝')+'.'):'🏮 You are already there!';}
   else if(k==='p'||k==='escape')togglePause();
   else if(k==='r')newLevel(true);
   else if(k==='n')newLevel(true);
