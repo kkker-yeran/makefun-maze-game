@@ -13,7 +13,7 @@ glowing exit gate. Levels grow from 11×11 to 31×31.
 
 ## Play it
 
-Open `index.html` in a desktop browser — that's it. Fully offline, no
+Open `game/index.html` in a desktop browser — that's it. Fully offline, no
 network requests, no external assets, no build step.
 
 - **WASD / arrow keys** to move
@@ -26,9 +26,14 @@ network requests, no external assets, no build step.
 ## Preview image
 
 ```sh
-python3 main.py --output entry.png            # 1024x1024, deterministic
+node main.ts                                  # copies first screenshot to /output/entry.png
+node main.ts --output entry.png               # ...or a path of your choice
+python3 main.py --output entry.png            # 1024x1024, deterministic (screenshot generator)
 python3 main.py --variant 1 --output shot.png # other level/HUD states
 ```
+
+`main.ts` is the submission entry point (Node 22+, no dependencies);
+`main.py` is retained as the screenshot-generation tool.
 
 `main.py` is pure standard library: hand-written PNG encoder, procedural
 maze, dot-matrix font — no PIL, no embedded images. See `DOSSIER.md` for the
